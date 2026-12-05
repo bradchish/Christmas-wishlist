@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Quest: The Wishlist</title>
+<meta name="description" content="An explorable Christmas wishlist map.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎁</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#0b1230; --deep:#16224f; --snow:#eaf4ff; --ice:#9fd4ff;
+  --gold:#ffd24a; --holly:#2e9b4f; --berry:#e23b4e; --ink:#0a0f26;
+  --px:'Press Start 2P',ui-monospace,Menlo,Consolas,monospace;
+  --body:'VT323',ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--snow);font-family:var(--body);font-size:22px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+
+/* ---------- title screen ---------- */
+#title{position:fixed;inset:0;z-index:50;display:grid;place-items:center;text-align:center;padding:24px;
+  background:radial-gradient(ellipse at 50% 120%,#25408a 0,var(--night) 60%);transition:opacity .8s,visibility .8s}
+#title.gone{opacity:0;visibility:hidden}
+#title h1{font:400 clamp(18px,4.6vw,40px)/1.5 var(--px);color:var(--gold);text-shadow:4px 4px 0 var(--berry),8px 8px 0 var(--ink);margin-bottom:22px}
+#title p{max-width:30ch;margin:0 auto 28px;font-size:clamp(22px,3.4vw,30px);color:var(--ice)}
+.pixbtn{font:400 14px/1 var(--px);padding:16px 20px;background:var(--gold);color:var(--ink);border:0;
+  box-shadow:inset -4px -4px 0 #c9971a,inset 4px 4px 0 #fff0a8,0 6px 0 var(--ink);transition:transform .08s}
+.pixbtn:active{transform:translateY(4px);box-shadow:inset -4px -4px 0 #c9971a,inset 4px 4px 0 #fff0a8,0 2px 0 var(--ink)}
+.pixbtn.red{background:var(--berry);color:#fff;box-shadow:inset -4px -4px 0 #a2202f,inset 4px 4px 0 #ff8c98,0 6px 0 var(--ink)}
+.blink{animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.25}}
+.titlepac{position:absolute;bottom:12%;left:-80px;display:flex;align-items:center;gap:18px;animation:chase 7s linear infinite}
+@keyframes chase{to{transform:translateX(calc(100vw + 400px))}}
+.pac{width:44px;height:44px;border-radius:50%;background:var(--gold);animation:chomp .35s steps(2) infinite}
+@keyframes chomp{0%{clip-path:polygon(100% 74%,44% 48%,100% 21%,100% 0,0 0,0 100%,100% 100%)}
+  50%{clip-path:polygon(100% 60%,44% 48%,100% 40%,100% 0,0 0,0 100%,100% 100%)}100%{clip-path:polygon(100% 74%,44% 48%,100% 21%,100% 0,0 0,0 100%,100% 100%)}}
+.dots{display:flex;gap:18px}.dots i{width:10px;height:10px;background:var(--snow);display:block}
+
+/* ---------- map ---------- */
+#view{position:fixed;inset:0;overflow:hidden;cursor:grab;touch-action:none;background:#0d1a45}
+#view.drag{cursor:grabbing}
+#world{position:absolute;left:0;top:0;width:1900px;height:1200px;will-change:transform;
+  background:
+   radial-gradient(ellipse 260px 120px at 880px 640px,#7fc3f0 0,#5aa6dc 60%,transparent 62%),
+   radial-gradient(ellipse 200px 90px at 1400px 980px,#7fc3f0 0,#5aa6dc 60%,transparent 62%),
+   radial-gradient(ellipse 700px 420px at 400px 900px,#d9ecff 0,transparent 70%),
+   radial-gradient(ellipse 800px 500px at 1500px 300px,#cfe6ff 0,transparent 70%),
+   linear-gradient(180deg,#26407f 0,#3a5da3 40%,#6a8fc8 100%)}
+#world::before{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:50px 50px}
+.aurora{position:absolute;left:0;right:0;top:0;height:260px;pointer-events:none;mix-blend-mode:screen;opacity:.55;
+  background:linear-gradient(100deg,transparent 5%,#3cffb0 25%,transparent 40%,#a35bff 62%,transparent 85%);filter:blur(34px);animation:aur 14s ease-in-out infinite alternate}
+@keyframes aur{from{transform:translateX(-12%) skewX(-8deg)}to{transform:translateX(12%) skewX(8deg)}}
+.deco{position:absolute;pointer-events:none;user-select:none;line-height:1;animation:sway 5s ease-in-out infinite}
+@keyframes sway{50%{transform:rotate(3deg)}}
+#paths{position:absolute;inset:0;pointer-events:none}
+#paths path{fill:none;stroke:var(--gold);stroke-width:5;stroke-dasharray:4 16;stroke-linecap:round;animation:march 1.2s linear infinite}
+@keyframes march{to{stroke-dashoffset:-20}}
+
+.node{position:absolute;transform:translate(-50%,-50%);background:none;border:0;text-align:center;z-index:5}
+.node .orb{display:grid;place-items:center;width:112px;height:112px;margin:0 auto;font-size:56px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#fff7c9,var(--gold) 60%,#d69a12);box-shadow:0 0 0 6px var(--ink),0 0 40px rgba(255,210,74,.7);
+  animation:bob 2.4s ease-in-out infinite;position:relative}
+.node .orb::after{content:"";position:absolute;inset:-18px;border-radius:50%;border:4px solid var(--gold);animation:ring 2s ease-out infinite}
+@keyframes ring{from{transform:scale(.8);opacity:.9}to{transform:scale(1.35);opacity:0}}
+@keyframes bob{50%{transform:translateY(-10px)}}
+.node:hover .orb{filter:brightness(1.15)}
+.node.seen .orb{background:radial-gradient(circle at 35% 30%,#d8ffd9,var(--holly) 60%,#1d6b36);box-shadow:0 0 0 6px var(--ink),0 0 30px rgba(80,255,130,.5)}
+.node.seen .orb::after{border-color:#6dff9a}
+.plate{display:inline-block;margin-top:16px;padding:8px 12px;background:var(--ink);border:3px solid var(--snow);font:400 11px/1.4 var(--px);max-width:220px}
+.village{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:70px;pointer-events:none;z-index:3}
+.village small{display:block;font:400 11px/1.4 var(--px);margin-top:8px;color:var(--ice)}
+
+#player{position:absolute;z-index:8;font-size:50px;transform:translate(-50%,-100%);cursor:pointer;background:none;border:0;
+  transition:left 1.3s cubic-bezier(.45,.05,.3,1),top 1.3s cubic-bezier(.45,.05,.3,1);filter:drop-shadow(0 8px 0 rgba(0,0,0,.3))}
+#player span{display:block;animation:walk .3s steps(2) infinite paused}
+#player.walking span{animation-play-state:running}
+@keyframes walk{50%{transform:translateY(-8px) rotate(-6deg)}}
+
+#snow{position:fixed;inset:0;pointer-events:none;z-index:10}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;z-index:20;left:0;right:0;top:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:max(12px,env(safe-area-inset-top)) 12px 0;pointer-events:none}
+.hud>*{pointer-events:auto}
+.panel{background:var(--ink);border:4px solid var(--snow);box-shadow:0 5px 0 rgba(0,0,0,.4);padding:10px 12px;font:400 11px/1.6 var(--px)}
+.bar{display:block;height:12px;width:150px;margin-top:6px;background:#222c5c;border:2px solid var(--snow)}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .6s}
+.dock{position:fixed;z-index:20;left:0;right:0;bottom:0;display:flex;justify-content:center;flex-wrap:wrap;gap:10px;padding:10px 10px max(12px,env(safe-area-inset-bottom));pointer-events:none}
+.dock button{pointer-events:auto;font:400 11px/1.3 var(--px);padding:11px 12px;background:var(--ink);color:var(--snow);border:3px solid var(--snow);box-shadow:0 4px 0 rgba(0,0,0,.4)}
+.dock button:hover{background:var(--deep);border-color:var(--gold)}
+.hint{position:fixed;z-index:19;left:50%;bottom:78px;transform:translateX(-50%);font-size:24px;color:var(--ice);text-shadow:2px 2px 0 var(--ink);white-space:nowrap;pointer-events:none;transition:opacity 1s}
+
+/* ---------- item card ---------- */
+#card{position:fixed;z-index:40;left:50%;bottom:0;width:min(560px,100%);transform:translate(-50%,110%);transition:transform .45s cubic-bezier(.2,1.3,.4,1);
+  background:var(--ink);border:5px solid var(--gold);border-bottom:0;padding:22px 22px max(24px,env(safe-area-inset-bottom))}
+#card.open{transform:translate(-50%,0)}
+#card .big{font-size:64px;line-height:1;float:left;margin:0 16px 4px 0;animation:bob 2s ease-in-out infinite}
+#card h2{font:400 15px/1.5 var(--px);color:var(--gold);margin-bottom:8px}
+#card p{font-size:26px;line-height:1.15;color:var(--snow);margin-bottom:6px}
+#card .row{clear:both;display:flex;gap:12px;flex-wrap:wrap;margin-top:16px;align-items:center}
+#card a.pixbtn{text-decoration:none;display:inline-block}
+.x{position:absolute;right:10px;top:8px;background:none;border:0;font:400 18px var(--px);color:var(--ice);padding:8px}
+
+/* ---------- meme popups ---------- */
+.meme{position:fixed;z-index:60;width:min(300px,86vw);background:var(--ink);border:4px solid var(--snow);box-shadow:8px 8px 0 rgba(0,0,0,.5);
+  padding:14px;text-align:center;animation:pop .5s cubic-bezier(.2,1.6,.4,1) both}
+.meme.out{animation:popout .25s ease-in both}
+@keyframes pop{from{transform:scale(.2) rotate(-14deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes popout{to{transform:scale(.3) translateY(40px);opacity:0}}
+.meme .stage{display:grid;place-items:center;min-height:110px;margin-bottom:10px;background:var(--stage,#000);border:3px solid rgba(255,255,255,.25);overflow:hidden}
+.meme .stage svg{width:96px;height:96px;shape-rendering:crispEdges;image-rendering:pixelated}
+.meme h3{font:400 11px/1.6 var(--px);color:var(--gold);margin-bottom:6px}
+.meme p{font-size:24px;line-height:1.1}
+.meme .x{font-size:14px;top:2px;right:2px;color:#fff;z-index:2}
+.meme.pacman{--stage:#000;border-color:#2b3bff}
+.meme.pacman .stage{justify-content:start;display:flex;gap:10px;padding:0 10px}
+.meme.mc{--stage:#7ec850;border-color:#3b8a2a}
+.meme.mc svg{animation:hiss 1.4s ease-in-out infinite}
+@keyframes hiss{0%,60%{transform:scale(1)}85%{transform:scale(1.35,.9)}100%{transform:scale(1)}}
+.meme.terraria{--stage:linear-gradient(#2a0a0e,#6b1020);border-color:#e23b4e}
+.meme.terraria svg{animation:slimebounce .8s ease-in-out infinite;transform-origin:bottom}
+@keyframes slimebounce{50%{transform:scale(1.15,.8)}}
+.meme.fnaf{--stage:#000;border-color:#555;animation:pop .3s both,flicker 2.2s infinite .4s}
+.meme.undertale{--stage:#000;border-color:#fff}
+.meme.undertale svg{animation:beat .9s ease-in-out infinite}
+@keyframes beat{50%{transform:scale(1.2)}}
+.meme.sus{--stage:#1b2340;border-color:#c51111}
+.meme.sus svg{animation:float 2.6s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px) rotate(6deg)}}
+.meme.zelda{--stage:#000;border-color:#f3a824}
+.meme.zelda .stage{font-size:52px;animation:bob 1s ease-in-out infinite}
+@keyframes flicker{0%,18%,22%,60%,64%,100%{opacity:1}20%,62%{opacity:.25}}
+.eyes{display:flex;gap:26px}.eyes i{width:22px;height:12px;background:#fff;box-shadow:0 0 16px 6px rgba(255,255,255,.7);animation:blink 3s steps(2) infinite}
+#flash{position:fixed;inset:0;background:#000;z-index:70;pointer-events:none;opacity:0;display:grid;place-items:center}
+#flash.go{animation:scare .55s steps(6)}
+@keyframes scare{0%{opacity:0}15%,70%{opacity:1}100%{opacity:0}}
+body.shake #view{animation:shake .4s}
+@keyframes shake{25%{transform:translate(-10px,6px)}50%{transform:translate(9px,-8px)}75%{transform:translate(-6px,4px)}}
+.conf{position:fixed;top:-40px;z-index:65;font-size:30px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+
+@media (max-width:560px){body{font-size:20px}.panel{font-size:9px}.bar{width:100px}.dock button{font-size:9px;padding:10px}.hint{font-size:20px;bottom:92px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<!-- TITLE SCREEN -->
+<section id="title" aria-label="Start screen">
+  <div>
+    <h1>CHRISTMAS QUEST:<br>THE WISHLIST</h1>
+    <p>A map of 3 treasures for <span id="who">Mum &amp; Dad</span>. Explore. Collect links. Save Christmas.</p>
+    <button class="pixbtn blink" id="start">PRESS START</button>
+  </div>
+  <div class="titlepac" aria-hidden="true"><div class="pac"></div><div class="dots"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+</section>
+
+<!-- MAP -->
+<main id="view" aria-label="Wishlist map. Drag to explore, or use the buttons at the bottom.">
+  <div id="world">
+    <div class="aurora"></div>
+    <svg id="paths" width="1900" height="1200" viewBox="0 0 1900 1200" aria-hidden="true"></svg>
+    <div class="village" style="left:300px;top:850px">🏠🎄<small>START VILLAGE</small></div>
+    <button id="player" aria-label="Elf explorer. Click for a surprise."><span>🧝</span></button>
+  </div>
+</main>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<div class="hud">
+  <div class="panel">QUESTS FOUND <span id="count">0/3</span><span class="bar"><i id="fill"></i></span></div>
+  <button class="panel" id="surprise" style="cursor:pointer;color:var(--gold)">SURPRISE ME!</button>
+</div>
+<div class="hint" id="hint">Drag the map, or tap a glowing treasure</div>
+<nav class="dock" id="dock" aria-label="Jump to a treasure"></nav>
+
+<aside id="card" role="dialog" aria-modal="false" aria-labelledby="ctitle">
+  <button class="x" id="cardx" aria-label="Close">X</button>
+  <div class="big" id="cicon"></div>
+  <h2 id="ctitle"></h2>
+  <p id="cdesc"></p>
+  <p id="cmeta" style="color:var(--ice)"></p>
+  <div class="row"><a class="pixbtn red" id="cbuy" target="_blank" rel="noopener noreferrer">GET IT HERE</a></div>
+</aside>
+<div id="flash"><div class="eyes"><i></i><i></i></div></div>
+
+<script>
+/* ====== EDIT ME ====== */
+const WHO = "Mum & Dad";
+const ITEMS = [
+  { id:"shoes", icon:"👟", x:760,  y:330, name:"ASICS Gel-Contend 9", plate:"Sprint Shoe Shrine",
+    desc:"Men's running shoes in black. Speed boost: +10.",
+    meta:"Size: US 10.5  |  Colour: Black",
+    url:"https://www.rebelsport.com.au/p/asics-gel-contend-9-mens-running-shoes-black-us--10.5-68768007.html",
+    meme:"pacman" },
+  { id:"mic", icon:"🎤", x:1180, y:760, name:"MPC K50 Wireless Mic", plate:"Mic Cave",
+    desc:"Professional wireless microphone. Unlocks the Karaoke Dimension.",
+    meta:"From Roodtuo",
+    url:"https://www.roodtuo.com.au/products/mpc-k50-professional-wireless-microphone?variant=43044388077651",
+    meme:"undertale" },
+  { id:"reef", icon:"🩴", x:1560, y:300, name:"Reef Santa Ana", plate:"Sandal Shores",
+    desc:"Grey / tan. Max comfort, zero boss fights.",
+    meta:"Colour: Grey Tan",
+    url:"https://www.shop-reef.com.au/products/santa-ana-grey-tan?variant=39436173344845",
+    meme:"mc" }
+];
+const START = {x:300, y:880};
+/* ====================== */
+
+document.getElementById('who').textContent = WHO;
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const W = 1900, H = 1200;
+
+/* ---------- pixel sprites ---------- */
+function sprite(rows, pal){
+  const h=rows.length, w=rows[0].length; let r='';
+  rows.forEach((row,y)=>[...row].forEach((c,x)=>{ if(pal[c]) r+=`<rect x="${x}" y="${y}" width="1" height="1" fill="${pal[c]}"/>`; }));
+  return `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true">${r}</svg>`;
+}
+const SPR = {
+  ghost: sprite(["...rrrr...","..rrrrrr..",".rrrrrrrr.",".rwwrrwwr.",".rwbrrwbr.","rrrrrrrrrr","rrrrrrrrrr","rrrrrrrrrr","rr.rrrr.rr","r..rrrr..r"],{r:"#ff3b3b",w:"#fff",b:"#2b3bff"}),
+  creeper: sprite(["gGgggGgg","gggGgggG","gkkggkkg","gkkggkkg","gggkkggg","ggkkkkgg","ggkkkkgg","gGkggkGg"],{g:"#4cae3a",G:"#3a8a2c",k:"#0b1a0b"}),
+  heart: sprite([".rr...rr.","rrrr.rrrr","rrrrrrrrr","rrrrrrrrr",".rrrrrrr.","..rrrrr..","...rrr...","....r...."],{r:"#ff1f1f"}),
+  slime: sprite(["....bbbb....","..bbbbbbbb..",".blbbbbbbbb.",".bbkbbbbkbb.",".bbbbbbbbbb.","bbbbbbbbbbbb","bbbbbbbbbbbb",".bbbbbbbbbb."],{b:"#4a8cff",l:"#bcd8ff",k:"#0a1a3a"}),
+  crew: sprite(["..rrrrr..",".rrrrrrr.",".rcccccr.",".rcccccr.","rrrrrrrr.","rrrrrrrr.",".rrrrrrr.",".rrr.rrr.",".rrr.rrr."],{r:"#c51111",c:"#9ed9f0"})
+};
+
+/* ---------- meme library (all drawn in code, no images needed) ---------- */
+const MEMES = {
+  pacman:{ cls:"pacman", stage:`<div class="pac" style="width:56px;height:56px"></div><div class="dots"><i></i><i></i></div>${SPR.ghost}`,
+    title:"WAKKA WAKKA WAKKA", text:"Running from the ghost of Boxing Day. Better have good shoes." },
+  mc:{ cls:"mc", stage:SPR.creeper, title:"CREEPER? AW MAN", text:"Sssss... even creepers want comfy feet this Christmas." },
+  undertale:{ cls:"undertale", stage:SPR.heart, title:"* DETERMINATION", text:"* You're filled with determination. Also a wireless mic. Karaoke time." },
+  terraria:{ cls:"terraria", stage:SPR.slime, title:"A BLOOD MOON IS RISING...", text:"Or it's just Christmas lights. Either way, a slime wants a present." },
+  fnaf:{ cls:"fnaf", stage:`<div class="eyes"><i></i><i></i></div>`, title:"12 AM... 6 AM", text:"Survive the night and Santa might be gentle. He's behind you.", scare:true },
+  sus:{ cls:"sus", stage:SPR.crew, title:"SANTA WAS THE IMPOSTER", text:"Emergency meeting: who ate the cookies? Not me. Sus." },
+  zelda:{ cls:"zelda", stage:"🗡️", title:"IT'S DANGEROUS TO GO ALONE!", text:"Take this wishlist and click every link. Good luck, hero." },
+  win:{ cls:"zelda", stage:"🏆", title:"QUEST COMPLETE!", text:"All 3 treasures found. The parents have been summoned. GG." }
+};
+const POOL = ["pacman","mc","undertale","terraria","fnaf","sus","zelda"];
+let lastMeme = "";
+function randMeme(){ let k; do{k=POOL[Math.floor(Math.random()*POOL.length)]}while(k===lastMeme); return k; }
+
+function showMeme(key){
+  const m = MEMES[key]; if(!m) return; lastMeme = key;
+  const go = ()=>{
+    const el = document.createElement('div');
+    el.className = 'meme '+m.cls; el.setAttribute('role','status');
+    el.innerHTML = `<button class="x" aria-label="Close popup">X</button><div class="stage">${m.stage}</div><h3>${m.title}</h3><p>${m.text}</p>`;
+    const vw=innerWidth, vh=innerHeight, w=Math.min(300,vw*.86);
+    el.style.left = Math.max(8, Math.random()*(vw-w-16)+8)+'px';
+    el.style.top  = Math.max(60, Math.random()*(vh*.45)+60)+'px';
+    document.body.appendChild(el);
+    const kill=()=>{ el.classList.add('out'); setTimeout(()=>el.remove(),260); };
+    el.querySelector('.x').onclick = kill; setTimeout(kill, 7500);
+    document.querySelectorAll('.meme').forEach((o,i,a)=>{ if(a.length>2 && i===0) o.remove(); });
+  };
+  if(m.scare && !reduce){
+    $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+    document.body.classList.add('shake'); setTimeout(()=>document.body.classList.remove('shake'),450);
+    setTimeout(go,350);
+  } else go();
+}
+
+/* ---------- build the world ---------- */
+const world = $('world'), view = $('view');
+const pts = [START, ...ITEMS.map(i=>({x:i.x,y:i.y}))];
+// winding dotted path
+let d = `M ${pts[0].x} ${pts[0].y}`;
+for(let i=1;i<pts.length;i++){
+  const a=pts[i-1], b=pts[i], mx=(a.x+b.x)/2, my=(a.y+b.y)/2 + (i%2?-120:120);
+  d += ` Q ${mx} ${my} ${b.x} ${b.y}`;
+}
+$('paths').innerHTML = `<path d="${d}"/>`;
+
+// scatter decorations away from nodes
+const decos = ["🌲","🌲","🌲","🎄","⛄","🪨","❄️","🦌","🐧"];
+let seed = 7; const rnd = ()=> (seed = (seed*16807)%2147483647)/2147483647;
+for(let i=0;i<110;i++){
+  const x=rnd()*W, y=rnd()*H;
+  if(pts.some(p=>Math.hypot(p.x-x,p.y-y)<170)) continue;
+  const s=document.createElement('div'); s.className='deco';
+  s.textContent = decos[Math.floor(rnd()*decos.length)];
+  s.style.cssText = `left:${x}px;top:${y}px;font-size:${28+rnd()*34}px;animation-delay:${-rnd()*5}s;z-index:${Math.round(y/10)}`;
+  world.appendChild(s);
+}
+
+const seen = new Set();
+try{ JSON.parse(localStorage.getItem('xmasQuestSeen')||'[]').forEach(k=>seen.add(k)); }catch(e){}
+
+ITEMS.forEach(it=>{
+  const b=document.createElement('button'); b.className='node'; b.id='n-'+it.id;
+  b.style.left=it.x+'px'; b.style.top=it.y+'px';
+  b.innerHTML = `<span class="orb">${it.icon}</span><span class="plate">${it.plate}</span>`;
+  b.setAttribute('aria-label', `${it.name}, ${it.plate}`);
+  b.onclick = ()=> visit(it);
+  world.appendChild(b);
+  const dk=document.createElement('button'); dk.textContent = it.icon+' '+it.plate;
+  dk.onclick = ()=> visit(it);
+  $('dock').appendChild(dk);
+});
+
+/* ---------- camera ---------- */
+let cam = {x:0,y:0};
+function clampCam(){
+  cam.x = Math.min(0, Math.max(innerWidth - W, cam.x));
+  cam.y = Math.min(0, Math.max(innerHeight - H, cam.y));
+}
+function applyCam(smooth){
+  clampCam();
+  world.style.transition = smooth ? 'transform 1.2s cubic-bezier(.45,.05,.3,1)' : 'none';
+  world.style.transform = `translate(${cam.x}px,${cam.y}px)`;
+}
+function centerOn(x,y,smooth){ cam.x = innerWidth/2 - x; cam.y = innerHeight/2 - y; applyCam(smooth); }
+
+let drag=null;
+view.addEventListener('pointerdown',e=>{ if(e.target.closest('.node,#player')) return; drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y}; view.classList.add('drag'); view.setPointerCapture(e.pointerId); hideHint(); });
+view.addEventListener('pointermove',e=>{ if(!drag) return; cam.x=drag.cx+e.clientX-drag.x; cam.y=drag.cy+e.clientY-drag.y; applyCam(false); });
+const endDrag=()=>{ drag=null; view.classList.remove('drag'); };
+view.addEventListener('pointerup',endDrag); view.addEventListener('pointercancel',endDrag);
+addEventListener('keydown',e=>{
+  const s=70, k=e.key.toLowerCase(); let m=true;
+  if(k==='arrowleft'||k==='a') cam.x+=s; else if(k==='arrowright'||k==='d') cam.x-=s;
+  else if(k==='arrowup'||k==='w') cam.y+=s; else if(k==='arrowdown'||k==='s') cam.y-=s;
+  else if(k==='escape'){ closeCard(); m=false; } else m=false;
+  if(m){ applyCam(false); hideHint(); }
+});
+addEventListener('resize',()=>applyCam(false));
+
+/* ---------- player + visiting ---------- */
+const player = $('player');
+function placePlayer(x,y){ player.style.left=x+'px'; player.style.top=(y+20)+'px'; }
+placePlayer(START.x+90, START.y+40);
+let busy=false;
+
+function visit(it){
+  if(busy) return; busy=true; closeCard(); hideHint();
+  player.classList.add('walking');
+  placePlayer(it.x, it.y+60);
+  centerOn(it.x, it.y, true);
+  setTimeout(()=>{
+    player.classList.remove('walking'); busy=false;
+    openCard(it); showMeme(it.meme);
+    seen.add(it.id); $('n-'+it.id).classList.add('seen');
+    try{ localStorage.setItem('xmasQuestSeen', JSON.stringify([...seen])); }catch(e){}
+    updateHud(true);
+  }, reduce?50:1350);
+}
+function openCard(it){
+  $('cicon').textContent=it.icon; $('ctitle').textContent=it.name; $('cdesc').textContent=it.desc;
+  $('cmeta').textContent=it.meta; $('cbuy').href=it.url; $('card').classList.add('open');
+}
+function closeCard(){ $('card').classList.remove('open'); }
+$('cardx').onclick = closeCard;
+
+function updateHud(celebrate){
+  const n=seen.size, t=ITEMS.length;
+  $('count').textContent=`${n}/${t}`; $('fill').style.width=(n/t*100)+'%';
+  ITEMS.forEach(i=>{ if(seen.has(i.id)) $('n-'+i.id).classList.add('seen'); });
+  if(celebrate && n===t){ setTimeout(()=>{ showMeme('win'); confetti(); }, 1400); }
+}
+function confetti(){
+  if(reduce) return;
+  const bits=["🎁","⭐","🎄","❄️","🍪","✨"];
+  for(let i=0;i<36;i++){
+    const c=document.createElement('div'); c.className='conf'; c.textContent=bits[i%bits.length];
+    c.style.left=Math.random()*100+'vw'; c.style.animationDuration=(2+Math.random()*2.5)+'s'; c.style.animationDelay=Math.random()*.8+'s';
+    document.body.appendChild(c); setTimeout(()=>c.remove(),5500);
+  }
+}
+function hideHint(){ $('hint').style.opacity=0; }
+$('surprise').onclick = ()=> showMeme(randMeme());
+player.onclick = ()=> showMeme(randMeme());
+
+/* ---------- snow ---------- */
+const cv=$('snow'), cx=cv.getContext('2d'); let flakes=[];
+function sizeSnow(){ cv.width=innerWidth; cv.height=innerHeight; flakes=Array.from({length:Math.min(140,innerWidth/8)},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,r:1+Math.random()*3,v:.4+Math.random()*1.2,o:Math.random()*6})); }
+sizeSnow(); addEventListener('resize',sizeSnow);
+(function tick(t){
+  cx.clearRect(0,0,cv.width,cv.height); cx.fillStyle='rgba(255,255,255,.85)';
+  flakes.forEach(f=>{ f.y+=f.v; f.x+=Math.sin(t/1200+f.o)*.4; if(f.y>cv.height){f.y=-5;f.x=Math.random()*cv.width}
+    cx.fillRect(Math.round(f.x),Math.round(f.y),f.r,f.r); });
+  if(!reduce) requestAnimationFrame(tick);
+})(0);
+
+/* ---------- start ---------- */
+centerOn(START.x+250, START.y-150, false);
+updateHud(false);
+$('start').onclick = ()=>{
+  $('title').classList.add('gone');
+  setTimeout(()=>showMeme('zelda'), 900);
+  // wandering memes while you explore
+  if(!reduce) setInterval(()=>{ if(!document.hidden && !busy && document.querySelectorAll('.meme').length<2) showMeme(randMeme()); }, 28000);
+};
+</script>
+</body>
+</html>
